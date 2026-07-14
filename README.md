@@ -1,42 +1,46 @@
 # Void Runner 🛸
 
-A space-escape climber. Tap **left** or **right** to build your way up and outrun the collapsing void. Earn **coins** and **gems** as you climb, spend them on upgrades and ships.
-
-**No ads. No energy meter. No waiting.** Hit *Play Again* as many times as you like.
+A space-escape action-runner. Drag to steer your ship up through the collapsing void: blast drones, grab plates to bridge the gaps, unleash god-powers, and survive the zone bosses. Inspired by *Hell Escape: Firebound* — but with **no ads, no energy meter, and no waiting.**
 
 ## Play it
 
-- **Locally:** open `index.html` in any browser (or run a tiny server so the offline cache works: `python3 -m http.server` then visit `http://localhost:8000`).
-- **On your phone (installable):** host it on GitHub Pages (below), open the page in Safari, tap **Share → Add to Home Screen**. It then runs full-screen like a real app and works offline.
+- **Live:** https://mariusmilatz.github.io/void-runner/
+- **On your phone (installable):** open the link in Safari → **Share → Add to Home Screen**. Runs full-screen like a real app, and works offline.
+- **Locally:** `python3 -m http.server` in this folder, then visit `http://localhost:8000`.
 
-## Controls
+## How to play
 
-- **Tap left / right** side of the screen — build a step that way and climb.
-- **Boosters** (bottom): ⚡ Warp dash · 🛡️ Shield · 🕒 Slow the void. The meter fills as you climb.
-- Desktop testing: arrow keys / `A` `D` to move, `1` `2` `3` for boosters.
+- **Drag anywhere** to steer your ship left/right (it follows your finger). Desktop: arrow keys / `A` `D`.
+- Your ship **auto-fires** upward — steer to aim at drones and dodge their shots.
+- **Collect plates (▮)** to cross **gaps** (each gap eats one plate; no plates = you take a hit).
+- **Coins ●** and **gems ◆** are currency; **green crosses** heal you.
+- **God-powers** (bottom bar, cooldown-based): ⚡ **Dash** (surge + clear), 🛡️ **Shield** (invuln), 💥 **Nova** (wipe the screen / hurt boss), 🕒 **Slow** (slow time). Desktop: `1` `2` `3` `4`.
+- Reach the end of a **zone** to fight its **boss**. Beat it for bonus loot and advance to a harder zone.
+- Die → keep all coins/gems → spend them in **Upgrades** → go further next run.
+
+## Progression (the "earn to unlock" economy, minus the dark patterns)
+
+Shop upgrades: **Blaster** (fire rate/damage), **Hull Plating** (max HP), **Cargo Bay** (plate capacity), **Reactor** (power cooldowns), **Divine Focus** (power strength, gems), plus unlockable **ships** (Ares, Zeus). Everything is earnable by playing — no purchases, no timers, no energy.
 
 ## Files
 
 | File | What it is |
 |------|-----------|
-| `index.html` | The whole game (HTML + CSS + JS, self-contained) |
+| `index.html` | The whole game (canvas + inline CSS/JS, self-contained) |
 | `manifest.json` | Makes it installable as an app |
-| `sw.js` | Service worker — lets it work offline once loaded |
+| `sw.js` | Service worker — offline support (network-first for the page) |
 | `icon.svg` | App icon |
 
-## Hosting on GitHub Pages (free)
+## Roadmap (phased)
 
-1. Create a new repo on GitHub, e.g. `void-runner`.
-2. Push these files to it.
-3. Repo **Settings → Pages → Build and deployment → Source: Deploy from a branch → `main` / root**.
-4. Your game is live at `https://<your-username>.github.io/void-runner/`.
+Phase 1 (done): auto-run + drag-steer, collect-to-bridge, auto-combat + HP, 4 god-powers, traps, choice gates, zones, bosses, shop.
+Later phases: companions, gear/blessing modifiers, rebirth, daily/live events, a world-map with zone-select.
 
-## Tuning knobs
+## Tuning knobs (all in `index.html`)
 
-All game feel lives in `index.html`. Common tweaks:
-
-- **Void speed / pressure:** `update()` — `G.floodSpeed` formula and the `ramp` divisor.
-- **Starting gap before the void:** `resetGame()` — `G.flood = head - 6`.
-- **Booster costs:** `useBooster()` and `updateBoosterUI()` — the `costs` object.
-- **Coin / gem / hazard frequency:** `ensureRows()` — the `diff` and `rnd` thresholds.
-- **Upgrade prices & effects:** the `UPGRADES` and `SKINS` objects near the top.
+- **Zone length / names / colors / enemies:** the `ZONES` array.
+- **Boss HP & behaviour:** `spawnBoss()` (`bhp`) and `updateBoss()` (strafe speed, fire rate).
+- **Player stats & upgrade effects:** `computeStats()` and the `UPGRADES` object.
+- **Scroll speed / difficulty ramp:** `scrollSpeed()`.
+- **What spawns and how often:** `spawnCluster()` (the weighted `rnd` thresholds) and the `G.spawnT` reset in `update()`.
+- **Power cooldowns:** the `POWERS` object.
