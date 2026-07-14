@@ -1,0 +1,670 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05010f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Void Runner">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg">
+<title>Void Runner</title>
+<style>
+  :root { --gold:#ffd24a; --gem:#5be0ff; --pink:#ff5c8a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin:0; padding:0; height:100%; overflow:hidden;
+    background:#05010f; color:#fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #game { position:fixed; inset:0; display:block; }
+  .overlay {
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    padding:24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+    background:radial-gradient(120% 120% at 50% 0%, rgba(60,20,120,.35), rgba(5,1,15,.92) 70%);
+    backdrop-filter: blur(2px); z-index:10;
+  }
+  .hidden { display:none !important; }
+  h1 { font-size: clamp(34px, 12vw, 64px); margin:0 0 4px; letter-spacing:2px;
+       background:linear-gradient(180deg,#fff,#8fb6ff); -webkit-background-clip:text; background-clip:text; color:transparent;
+       text-shadow:0 0 40px rgba(120,150,255,.4); }
+  .sub { opacity:.7; margin:0 0 28px; font-size:15px; max-width:420px; line-height:1.4; }
+  button.btn {
+    font: inherit; font-weight:700; font-size:18px; color:#0a0620;
+    background:linear-gradient(180deg,#8fe0ff,#4aa8ff);
+    border:none; border-radius:16px; padding:16px 34px; margin:8px;
+    box-shadow:0 8px 0 #235a9e, 0 12px 30px rgba(60,120,255,.5); cursor:pointer;
+    transition:transform .05s, box-shadow .05s;
+  }
+  button.btn:active { transform:translateY(4px); box-shadow:0 4px 0 #235a9e, 0 6px 16px rgba(60,120,255,.5); }
+  button.btn.ghost { background:rgba(255,255,255,.08); color:#fff; box-shadow:none; border:1px solid rgba(255,255,255,.18); }
+  .wallet { display:flex; gap:18px; justify-content:center; margin:6px 0 20px; font-weight:700; font-size:17px; }
+  .wallet .coin::before { content:"●"; color:var(--gold); margin-right:6px; }
+  .wallet .gem::before  { content:"◆"; color:var(--gem);  margin-right:6px; }
+  .big { font-size:56px; font-weight:800; margin:2px 0; }
+  .lbl { text-transform:uppercase; letter-spacing:2px; font-size:12px; opacity:.55; }
+  /* HUD */
+  #hud { position:fixed; top:0; left:0; right:0; z-index:5; pointer-events:none;
+         padding: calc(10px + env(safe-area-inset-top)) 16px 0;
+         display:flex; justify-content:space-between; align-items:flex-start; }
+  #hud .score { font-size:38px; font-weight:800; text-shadow:0 2px 10px #000; line-height:1; }
+  #hud .depth { font-size:12px; opacity:.6; letter-spacing:2px; }
+  #hud .wall2 { text-align:right; font-weight:700; font-size:16px; text-shadow:0 2px 8px #000; }
+  #hud .wall2 span { display:block; }
+  /* boosters */
+  #boosters { position:fixed; z-index:6; left:0; right:0; bottom:calc(14px + env(safe-area-inset-bottom));
+              display:flex; gap:12px; justify-content:center; }
+  .boost { pointer-events:auto; width:66px; height:66px; border-radius:20px; border:1px solid rgba(255,255,255,.15);
+           background:rgba(20,12,45,.72); display:flex; flex-direction:column; align-items:center; justify-content:center;
+           gap:2px; backdrop-filter:blur(6px); position:relative; overflow:hidden; }
+  .boost .ic { font-size:24px; }
+  .boost .cost { font-size:10px; opacity:.7; }
+  .boost.ready { border-color:rgba(120,200,255,.7); box-shadow:0 0 18px rgba(90,180,255,.35); }
+  .boost.ready .ic { filter:drop-shadow(0 0 6px rgba(120,220,255,.8)); }
+  .boost .fill { position:absolute; left:0; right:0; bottom:0; background:rgba(90,160,255,.25); }
+  .boost.active { border-color:var(--pink); box-shadow:0 0 20px rgba(255,92,138,.6); }
+  /* shop */
+  #shop .card { width:min(460px,92vw); background:rgba(16,10,38,.9); border:1px solid rgba(255,255,255,.1);
+                border-radius:22px; padding:18px; max-height:78vh; overflow:auto; }
+  .shopItem { display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px;
+              background:rgba(255,255,255,.04); margin-bottom:10px; text-align:left; }
+  .shopItem .emoji { font-size:28px; width:40px; text-align:center; }
+  .shopItem .info { flex:1; }
+  .shopItem .name { font-weight:700; font-size:16px; }
+  .shopItem .desc { font-size:12px; opacity:.6; }
+  .shopItem .lvl { font-size:11px; opacity:.5; letter-spacing:1px; }
+  .buy { font:inherit; font-weight:700; font-size:13px; border:none; border-radius:12px; padding:10px 14px;
+         background:linear-gradient(180deg,#ffe08a,#ffc23a); color:#3a2600; cursor:pointer; white-space:nowrap; }
+  .buy.gem { background:linear-gradient(180deg,#a8f0ff,#4ac8ff); color:#053040; }
+  .buy:disabled { filter:grayscale(.8); opacity:.5; cursor:default; }
+  .buy.owned { background:rgba(255,255,255,.12); color:#fff; }
+  .tag { position:absolute; top:8px; right:10px; font-size:11px; opacity:.5; }
+  .hint { font-size:12px; opacity:.55; margin-top:6px; }
+  .toast { position:fixed; top:38%; left:50%; transform:translateX(-50%); z-index:20;
+           background:rgba(0,0,0,.75); border:1px solid rgba(255,255,255,.15); padding:10px 18px; border-radius:12px;
+           font-weight:700; opacity:0; transition:opacity .2s; pointer-events:none; }
+</style>
+
+<canvas id="game"></canvas>
+
+<!-- In-game HUD -->
+<div id="hud" class="hidden">
+  <div>
+    <div class="score" id="scoreVal">0</div>
+    <div class="depth">ALTITUDE</div>
+  </div>
+  <div class="wall2">
+    <span id="hudCoins">● 0</span>
+    <span id="hudGems">◆ 0</span>
+  </div>
+</div>
+
+<div id="boosters" class="hidden">
+  <div class="boost" id="bDash" data-b="dash"><div class="fill"></div><div class="ic">⚡</div><div class="cost">12</div></div>
+  <div class="boost" id="bShield" data-b="shield"><div class="fill"></div><div class="ic">🛡️</div><div class="cost">10</div></div>
+  <div class="boost" id="bSlow" data-b="slow"><div class="fill"></div><div class="ic">🕒</div><div class="cost">8</div></div>
+</div>
+
+<!-- Start menu -->
+<div id="menu" class="overlay">
+  <h1>VOID RUNNER</h1>
+  <p class="sub">Tap <b>left</b> or <b>right</b> to build your escape upward. Outrun the collapsing void. No ads, no waiting — just one more run.</p>
+  <div class="wallet"><span class="coin" id="mCoins">0</span><span class="gem" id="mGems">0</span></div>
+  <button class="btn" id="playBtn">PLAY</button>
+  <button class="btn ghost" id="shopBtn">UPGRADES</button>
+  <p class="hint">Best altitude: <span id="bestVal">0</span></p>
+</div>
+
+<!-- Game over -->
+<div id="over" class="overlay hidden">
+  <div class="lbl">ALTITUDE REACHED</div>
+  <div class="big" id="finalScore">0</div>
+  <div id="newBest" class="hidden" style="color:var(--gold);font-weight:700;margin:-4px 0 10px;">★ NEW BEST!</div>
+  <div class="wallet">
+    <span class="coin" id="runCoins">+0</span>
+    <span class="gem" id="runGems">+0</span>
+  </div>
+  <button class="btn" id="againBtn">PLAY AGAIN</button>
+  <button class="btn ghost" id="shop2Btn">UPGRADES</button>
+</div>
+
+<!-- Shop -->
+<div id="shop" class="overlay hidden">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div class="wallet" style="margin:0;"><span class="coin" id="sCoins">0</span><span class="gem" id="sGems">0</span></div>
+      <button class="btn ghost" id="closeShop" style="padding:8px 16px;margin:0;font-size:14px;">CLOSE</button>
+    </div>
+    <div id="shopList"></div>
+    <div class="hint">Everything is earnable by playing. No purchases, no timers.</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+(function () {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize); resize();
+
+  // ---------- Save data ----------
+  const SAVE_KEY = 'voidRunnerSave_v1';
+  const defaultSave = {
+    coins: 0, gems: 0, best: 0,
+    up: { meter: 0, dash: 0, shield: 0, magnet: 0, headstart: 0 },
+    skins: ['classic'], skin: 'classic'
+  };
+  let save = load();
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (!s) return structuredClone(defaultSave);
+      return Object.assign(structuredClone(defaultSave), s,
+        { up: Object.assign({}, defaultSave.up, s.up || {}) });
+    } catch (e) { return structuredClone(defaultSave); }
+  }
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+  // ---------- Upgrade definitions ----------
+  const UPGRADES = {
+    meter:     { name:'Power Cell',   emoji:'🔋', desc:'Bigger booster meter', max:5, cost:l=>60+l*90,  cur:'coins' },
+    dash:      { name:'Warp Boost',   emoji:'⚡', desc:'Dash travels farther', max:5, cost:l=>80+l*110, cur:'coins' },
+    magnet:    { name:'Coin Magnet',  emoji:'🧲', desc:'Pull in nearby coins', max:3, cost:l=>120+l*160,cur:'coins' },
+    headstart: { name:'Head Start',   emoji:'🚀', desc:'Begin higher each run', max:4, cost:l=>150+l*200,cur:'coins' },
+    shield:    { name:'Aegis Core',   emoji:'🛡️', desc:'Start with a free shield', max:2, cost:l=>6+l*8, cur:'gems' },
+  };
+  const SKINS = {
+    classic: { name:'Scout',    emoji:'🛸', cost:0,  cur:'coins', color:'#7fd4ff' },
+    ember:   { name:'Ember',    emoji:'🚀', cost:400,cur:'coins', color:'#ff7a4a' },
+    lime:    { name:'Viper',    emoji:'🛰️', cost:800,cur:'coins', color:'#8dff7a' },
+    nova:    { name:'Nova',     emoji:'✨', cost:20, cur:'gems',  color:'#c98dff' },
+  };
+
+  // ---------- Game constants ----------
+  const LANES = 5;
+  const ROW_H = 74;            // world px per row
+  const PLAYER_SCREEN_FRAC = 0.66;
+  let laneW = 64, playLeft = 0;
+  function computeLayout() {
+    laneW = Math.min(84, (W - 24) / LANES);
+    playLeft = (W - laneW * LANES) / 2;
+  }
+
+  // ---------- World / path generation ----------
+  // route[r] = the guaranteed-safe lane for row r. Steps are strictly diagonal (+/-1).
+  let route = [];
+  let debris = [];   // debris[r] = Set of blocked lanes (never includes route[r])
+  let pickups = [];  // pickups[r] = {lane, type:'coin'|'gem'} or null
+  function laneClampReflect(l) { if (l < 0) return 1; if (l > LANES - 1) return LANES - 2; return l; }
+  function ensureRows(upto) {
+    while (route.length <= upto) {
+      const r = route.length;
+      if (r === 0) { route.push(2); debris.push(new Set()); pickups.push(null); continue; }
+      const prev = route[r - 1];
+      let dir = Math.random() < 0.5 ? -1 : 1;
+      let nl = prev + dir;
+      if (nl < 0 || nl > LANES - 1) nl = prev - dir;   // reflect at edge
+      route.push(nl);
+      // debris: block some non-route lanes; difficulty ramps with height
+      const set = new Set();
+      const diff = Math.min(0.5, 0.12 + r * 0.0006);
+      for (let l = 0; l < LANES; l++) {
+        if (l === nl) continue;
+        // never block the "return" diagonal from prev so alt paths exist sometimes
+        if (Math.random() < diff) set.add(l);
+      }
+      debris.push(set);
+      // pickups
+      let p = null;
+      const rnd = Math.random();
+      if (rnd < 0.02 && r > 8) p = { lane: nl, type: 'gem' };
+      else if (rnd < 0.5) p = { lane: nl, type: 'coin' };
+      pickups.push(p);
+    }
+  }
+
+  // ---------- Game state ----------
+  let state = 'menu';
+  const G = {
+    row: 0, lane: 2, animRow: 0, animLane: 2, cameraRow: 0,
+    coins: 0, gems: 0, meter: 0, meterMax: 26, shield: 0, slowUntil: 0,
+    flood: -6, floodSpeed: 0.9, dead: false, startTime: 0,
+    dashLen: 6, magnet: 0, particles: [], shake: 0,
+    skinColor: '#7fd4ff', skinEmoji: '🛸'
+  };
+  function resetGame() {
+    computeLayout();
+    route = []; debris = []; pickups = [];
+    const head = save.up.headstart * 6;
+    ensureRows(head + 40);
+    G.row = head;
+    G.lane = route[head];
+    G.animRow = head; G.animLane = G.lane;
+    G.cameraRow = head;
+    G.coins = 0; G.gems = 0;
+    G.meterMax = 26 + save.up.meter * 8;
+    G.meter = 0;
+    G.shield = save.up.shield > 0 ? save.up.shield : 0; // free shields from upgrade
+    G.slowUntil = 0;
+    G.flood = head - 6;            // world row of the rising void
+    G.floodSpeed = 0.9;           // rows per second baseline
+    G.dead = false;
+    G.startTime = performance.now();
+    G.dashLen = 6 + save.up.dash;
+    G.magnet = save.up.magnet;
+    G.particles = [];
+    G.shake = 0;
+    G.skinColor = SKINS[save.skin] ? SKINS[save.skin].color : '#7fd4ff';
+    G.skinEmoji = SKINS[save.skin] ? SKINS[save.skin].emoji : '🛸';
+  }
+
+  // ---------- Input / movement ----------
+  function step(dir) {
+    if (state !== 'playing' || G.dead) return;
+    const targetLane = G.lane + dir;
+    if (targetLane < 0 || targetLane > LANES - 1) { G.shake = 6; return; } // wall bump, costs time
+    const newRow = G.row + 1;
+    ensureRows(newRow + 40);
+    // crash into debris?
+    if (debris[newRow].has(targetLane) && !(targetLane === route[newRow])) {
+      if (G.shield > 0) { G.shield--; burst(targetLane, newRow, '#5be0ff'); G.shake = 8; }
+      else { die(); return; }
+    }
+    G.row = newRow; G.lane = targetLane;
+    // meter gain
+    G.meter = Math.min(G.meterMax, G.meter + 1);
+    // collect pickup on this cell (+ magnet from neighbours)
+    collectAt(newRow, targetLane);
+    if (G.magnet > 0) {
+      for (let dr = 0; dr <= G.magnet; dr++) {
+        const rr = newRow - dr;
+        if (rr >= 0 && pickups[rr] && Math.abs(pickups[rr].lane - targetLane) <= G.magnet) collectAt(rr, pickups[rr].lane);
+      }
+    }
+    updateHud();
+  }
+  function collectAt(r, l) {
+    const p = pickups[r];
+    if (p && p.lane === l) {
+      if (p.type === 'coin') { G.coins++; burst(l, r, '#ffd24a'); }
+      else { G.gems++; burst(l, r, '#5be0ff'); }
+      pickups[r] = null;
+    }
+  }
+
+  function useBooster(kind) {
+    if (state !== 'playing' || G.dead) return;
+    const costs = { dash: 12, shield: 10, slow: 8 };
+    const c = costs[kind];
+    if (G.meter < c) { flashBoost(kind); return; }
+    G.meter -= c;
+    if (kind === 'shield') { G.shield++; toast('🛡️ Shield up'); }
+    else if (kind === 'slow') { G.slowUntil = performance.now() + 5000; toast('🕒 Void slowed'); }
+    else if (kind === 'dash') {
+      const n = G.dashLen;
+      for (let i = 0; i < n; i++) {
+        const nr = G.row + 1; ensureRows(nr + 40);
+        G.row = nr; G.lane = route[nr];
+        collectAt(nr, G.lane);
+        burst(G.lane, nr, '#8fe0ff');
+      }
+      toast('⚡ Warp!');
+    }
+    updateHud();
+  }
+
+  // ---------- Death ----------
+  function die() {
+    if (G.dead) return;
+    G.dead = true; G.shake = 16;
+    for (let i = 0; i < 30; i++) burst(G.lane, G.row, '#ff5c8a');
+    setTimeout(gameOver, 650);
+  }
+  function gameOver() {
+    state = 'over';
+    const alt = Math.max(0, G.row - save.up.headstart * 6);
+    save.coins += G.coins; save.gems += G.gems;
+    const isBest = alt > save.best;
+    if (isBest) save.best = alt;
+    persist();
+    document.getElementById('finalScore').textContent = alt;
+    document.getElementById('runCoins').textContent = '+' + G.coins;
+    document.getElementById('runGems').textContent = '+' + G.gems;
+    document.getElementById('newBest').classList.toggle('hidden', !isBest);
+    show('over');
+  }
+
+  // ---------- Particles ----------
+  function burst(lane, row, color) {
+    const x = playLeft + (lane + 0.5) * laneW;
+    const y = 0; // computed at draw via row; store row instead
+    for (let i = 0; i < 6; i++) {
+      G.particles.push({ lane, row, ox:(Math.random()-.5)*30, oy:(Math.random()-.5)*30,
+        vx:(Math.random()-.5)*120, vy:(Math.random()-.5)*120 - 40, life:1, color });
+    }
+  }
+
+  // ---------- Update loop ----------
+  let last = performance.now();
+  function tick(now) {
+    try { frame(now); } catch (err) { console.error('frame error', err); }
+    requestAnimationFrame(tick);
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (state === 'playing' && !G.dead) update(dt);
+    // smooth camera + player anim even while dead for the death beat
+    G.cameraRow += (G.row - G.cameraRow) * Math.min(1, dt * 12);
+    G.animLane += (G.lane - G.animLane) * Math.min(1, dt * 18);
+    G.animRow += (G.row - G.animRow) * Math.min(1, dt * 18);
+    for (const p of G.particles) { p.life -= dt * 1.6; p.ox += p.vx * dt; p.oy += p.vy * dt; p.vy += 200 * dt; }
+    G.particles = G.particles.filter(p => p.life > 0);
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 40);
+    draw();
+  }
+  function update(dt) {
+    const slow = performance.now() < G.slowUntil ? 0.4 : 1;
+    const ramp = 1 + (performance.now() - G.startTime) / 45000; // speeds up over time
+    G.floodSpeed = (0.9 + (G.row) * 0.004) * ramp;
+    G.flood += G.floodSpeed * slow * dt;
+    if (G.flood >= G.row - 0.15) die();
+    updateBoosterUI();
+  }
+
+  // ---------- Rendering ----------
+  const stars = [];
+  for (let i = 0; i < 120; i++) stars.push({ x: Math.random(), y: Math.random(), z: Math.random() * 0.8 + 0.2, r: Math.random() * 1.4 + 0.3 });
+  function rowToY(row) {
+    return H * PLAYER_SCREEN_FRAC - (row - G.cameraRow) * ROW_H;
+  }
+  function draw() {
+    ctx.save();
+    const sx = (Math.random() - .5) * G.shake, sy = (Math.random() - .5) * G.shake;
+    ctx.translate(sx, sy);
+    // background
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a0524'); g.addColorStop(0.55, '#0a0320'); g.addColorStop(1, '#12002a');
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+    // parallax stars
+    for (const s of stars) {
+      const yy = (s.y * H + (G.cameraRow * ROW_H * s.z * 0.15)) % H;
+      ctx.globalAlpha = s.z; ctx.fillStyle = '#cfe0ff';
+      ctx.beginPath(); ctx.arc(s.x * W, (yy + H) % H, s.r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (state === 'menu') { drawMenuScene(); ctx.restore(); return; }
+
+    // visible row range
+    const topRow = Math.ceil(G.cameraRow + (H * PLAYER_SCREEN_FRAC) / ROW_H) + 1;
+    const botRow = Math.floor(G.cameraRow - (H * (1 - PLAYER_SCREEN_FRAC)) / ROW_H) - 1;
+    ensureRows(topRow + 2);
+
+    // platforms, debris, pickups
+    for (let r = Math.max(0, botRow); r <= topRow; r++) {
+      const y = rowToY(r);
+      // route platform
+      drawPlatform(route[r], y, false);
+      // debris
+      debris[r].forEach(l => drawPlatform(l, y, true));
+      // pickup
+      const p = pickups[r];
+      if (p) drawPickup(p.lane, y, p.type);
+    }
+
+    // rising void
+    drawVoid();
+
+    // particles
+    for (const p of G.particles) {
+      const x = playLeft + (p.lane + 0.5) * laneW + p.ox;
+      const y = rowToY(p.row) + p.oy;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(x, y, 3 * p.life + 1, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // player
+    if (!G.dead || (performance.now() / 80 | 0) % 2) drawPlayer();
+
+    ctx.restore();
+  }
+
+  function drawPlatform(lane, y, isDebris) {
+    const x = playLeft + lane * laneW + 6;
+    const w = laneW - 12, h = 22;
+    ctx.save();
+    if (isDebris) {
+      ctx.fillStyle = 'rgba(120,60,80,.9)';
+      ctx.strokeStyle = 'rgba(255,90,120,.8)';
+      roundRect(x, y - h / 2, w, h, 6); ctx.fill();
+      ctx.lineWidth = 2; ctx.stroke();
+      // spikes hint
+      ctx.fillStyle = 'rgba(255,120,140,.9)';
+      for (let i = 0; i < 3; i++) {
+        const px = x + w * (0.25 + i * 0.25);
+        ctx.beginPath(); ctx.moveTo(px - 4, y - h/2); ctx.lineTo(px, y - h/2 - 7); ctx.lineTo(px + 4, y - h/2); ctx.fill();
+      }
+    } else {
+      ctx.shadowColor = 'rgba(90,160,255,.6)'; ctx.shadowBlur = 12;
+      const gg = ctx.createLinearGradient(0, y - h/2, 0, y + h/2);
+      gg.addColorStop(0, '#3d6fd6'); gg.addColorStop(1, '#243a86');
+      ctx.fillStyle = gg;
+      roundRect(x, y - h / 2, w, h, 7); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(180,210,255,.5)';
+      roundRect(x + 4, y - h/2 + 3, w - 8, 4, 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawPickup(lane, y, type) {
+    const x = playLeft + (lane + 0.5) * laneW;
+    const t = performance.now() / 400;
+    const yy = y - 26 + Math.sin(t + lane) * 3;
+    ctx.save();
+    ctx.shadowBlur = 14;
+    if (type === 'coin') {
+      ctx.shadowColor = '#ffd24a'; ctx.fillStyle = '#ffd24a';
+      ctx.beginPath(); ctx.arc(x, yy, 8, 0, 7); ctx.fill();
+      ctx.fillStyle = '#b98700'; ctx.beginPath(); ctx.arc(x, yy, 4, 0, 7); ctx.fill();
+    } else {
+      ctx.shadowColor = '#5be0ff'; ctx.fillStyle = '#5be0ff';
+      ctx.beginPath(); ctx.moveTo(x, yy - 9); ctx.lineTo(x + 8, yy); ctx.lineTo(x, yy + 9); ctx.lineTo(x - 8, yy); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawPlayer() {
+    const x = playLeft + (G.animLane + 0.5) * laneW;
+    const y = rowToY(G.animRow) - 24;
+    ctx.save();
+    // glow
+    ctx.shadowColor = G.skinColor; ctx.shadowBlur = 22;
+    ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(G.skinEmoji, x, y);
+    ctx.shadowBlur = 0;
+    // thruster
+    ctx.globalAlpha = 0.6 + Math.random() * 0.4;
+    ctx.fillStyle = '#8fe0ff';
+    ctx.beginPath(); ctx.moveTo(x - 6, y + 14); ctx.lineTo(x + 6, y + 14); ctx.lineTo(x, y + 24 + Math.random() * 6); ctx.fill();
+    ctx.globalAlpha = 1;
+    // shield ring
+    if (G.shield > 0) {
+      ctx.strokeStyle = 'rgba(120,220,255,.9)'; ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#5be0ff'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.stroke();
+      if (G.shield > 1) { ctx.beginPath(); ctx.arc(x, y, 28, 0, 7); ctx.globalAlpha = .5; ctx.stroke(); ctx.globalAlpha = 1; }
+    }
+    ctx.restore();
+  }
+  function drawVoid() {
+    const y = rowToY(G.flood);
+    ctx.save();
+    const g = ctx.createLinearGradient(0, y - 30, 0, H + 40);
+    g.addColorStop(0, 'rgba(255,60,120,0)');
+    g.addColorStop(0.15, 'rgba(200,30,110,.65)');
+    g.addColorStop(1, 'rgba(90,0,60,.98)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, y + 10);
+    const t = performance.now() / 300;
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, y + Math.sin(x / 40 + t) * 8);
+    ctx.lineTo(W, H + 40); ctx.lineTo(0, H + 40); ctx.closePath(); ctx.fill();
+    // glowing edge
+    ctx.strokeStyle = 'rgba(255,120,170,.9)'; ctx.lineWidth = 3; ctx.shadowColor = '#ff5c8a'; ctx.shadowBlur = 16;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 20) { const yy = y + Math.sin(x / 40 + t) * 8; x === 0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawMenuScene() {
+    // idle floating ship in background
+    const x = W / 2, y = H * 0.5 + Math.sin(performance.now() / 700) * 10;
+    ctx.save(); ctx.globalAlpha = 0.25; ctx.font = '80px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🛸', x, y); ctx.restore();
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // ---------- HUD ----------
+  const el = id => document.getElementById(id);
+  function updateHud() {
+    const alt = Math.max(0, G.row - save.up.headstart * 6);
+    el('scoreVal').textContent = alt;
+    el('hudCoins').textContent = '● ' + G.coins;
+    el('hudGems').textContent = '◆ ' + G.gems;
+  }
+  function updateBoosterUI() {
+    const costs = { dash: 12, shield: 10, slow: 8 };
+    for (const b of document.querySelectorAll('.boost')) {
+      const kind = b.dataset.b; const ready = G.meter >= costs[kind];
+      b.classList.toggle('ready', ready);
+      const frac = Math.min(1, G.meter / costs[kind]);
+      b.querySelector('.fill').style.height = (frac * 100) + '%';
+    }
+  }
+  function flashBoost(kind) {
+    const b = document.getElementById('b' + kind[0].toUpperCase() + kind.slice(1));
+    if (b) { b.classList.add('active'); setTimeout(() => b.classList.remove('active'), 150); }
+  }
+
+  // ---------- UI screens ----------
+  function show(which) {
+    for (const id of ['menu', 'over', 'shop']) el(id).classList.toggle('hidden', id !== which);
+    const inGame = which === null;
+    el('hud').classList.toggle('hidden', !(state === 'playing'));
+    el('boosters').classList.toggle('hidden', !(state === 'playing'));
+    refreshWallets();
+  }
+  function refreshWallets() {
+    for (const id of ['mCoins', 'sCoins']) el(id).textContent = save.coins;
+    for (const id of ['mGems', 'sGems']) el(id).textContent = save.gems;
+    el('bestVal').textContent = save.best;
+  }
+  function startGame() {
+    state = 'playing'; resetGame(); updateHud(); show(null);
+  }
+
+  // ---------- Shop rendering ----------
+  function buildShop() {
+    const list = el('shopList'); list.innerHTML = '';
+    // upgrades
+    for (const key in UPGRADES) {
+      const u = UPGRADES[key]; const lvl = save.up[key]; const maxed = lvl >= u.max;
+      const price = maxed ? 0 : u.cost(lvl);
+      const row = document.createElement('div'); row.className = 'shopItem';
+      row.innerHTML = `<div class="emoji">${u.emoji}</div>
+        <div class="info"><div class="name">${u.name}</div>
+        <div class="desc">${u.desc}</div>
+        <div class="lvl">LV ${lvl}/${u.max}</div></div>`;
+      const btn = document.createElement('button');
+      if (maxed) { btn.className = 'buy owned'; btn.textContent = 'MAX'; btn.disabled = true; }
+      else {
+        btn.className = 'buy' + (u.cur === 'gems' ? ' gem' : '');
+        btn.textContent = (u.cur === 'gems' ? '◆ ' : '● ') + price;
+        btn.disabled = save[u.cur] < price;
+        btn.onclick = () => { if (save[u.cur] >= price) { save[u.cur] -= price; save.up[key]++; persist(); buildShop(); refreshWallets(); toast('Upgraded ' + u.name); } };
+      }
+      row.appendChild(btn); list.appendChild(row);
+    }
+    // skins header
+    const hd = document.createElement('div'); hd.className = 'lbl'; hd.style.margin = '14px 0 8px'; hd.textContent = 'SHIPS';
+    list.appendChild(hd);
+    for (const key in SKINS) {
+      const s = SKINS[key]; const owned = save.skins.includes(key); const selected = save.skin === key;
+      const row = document.createElement('div'); row.className = 'shopItem';
+      row.innerHTML = `<div class="emoji">${s.emoji}</div>
+        <div class="info"><div class="name">${s.name}</div>
+        <div class="desc">${selected ? 'Equipped' : owned ? 'Owned' : 'Locked'}</div></div>`;
+      const btn = document.createElement('button');
+      if (selected) { btn.className = 'buy owned'; btn.textContent = 'EQUIPPED'; btn.disabled = true; }
+      else if (owned) { btn.className = 'buy owned'; btn.textContent = 'EQUIP'; btn.onclick = () => { save.skin = key; persist(); buildShop(); }; }
+      else {
+        btn.className = 'buy' + (s.cur === 'gems' ? ' gem' : '');
+        btn.textContent = (s.cur === 'gems' ? '◆ ' : '● ') + s.cost;
+        btn.disabled = save[s.cur] < s.cost;
+        btn.onclick = () => { if (save[s.cur] >= s.cost) { save[s.cur] -= s.cost; save.skins.push(key); save.skin = key; persist(); buildShop(); refreshWallets(); toast('Unlocked ' + s.name); } };
+      }
+      row.appendChild(btn); list.appendChild(row);
+    }
+  }
+
+  // ---------- Toast ----------
+  let toastT;
+  function toast(msg) {
+    const t = el('toast'); t.textContent = msg; t.style.opacity = 1;
+    clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 1000);
+  }
+
+  // ---------- Event wiring ----------
+  el('playBtn').onclick = startGame;
+  el('againBtn').onclick = startGame;
+  el('shopBtn').onclick = () => { buildShop(); state = 'shopmenu'; show('shop'); };
+  el('shop2Btn').onclick = () => { buildShop(); state = 'shopmenu'; show('shop'); };
+  el('closeShop').onclick = () => { state = 'menu'; show('menu'); };
+
+  // touch / mouse for building
+  function pointerBuild(clientX) {
+    if (state !== 'playing') return;
+    step(clientX < W / 2 ? -1 : 1);
+  }
+  canvas.addEventListener('pointerdown', e => { pointerBuild(e.clientX); }, { passive: true });
+  // boosters
+  for (const b of document.querySelectorAll('.boost')) {
+    b.addEventListener('pointerdown', e => { e.stopPropagation(); useBooster(b.dataset.b); });
+  }
+  // keyboard (desktop testing)
+  window.addEventListener('keydown', e => {
+    if (state !== 'playing') return;
+    if (e.key === 'ArrowLeft' || e.key === 'a') step(-1);
+    else if (e.key === 'ArrowRight' || e.key === 'd') step(1);
+    else if (e.key === '1') useBooster('dash');
+    else if (e.key === '2') useBooster('shield');
+    else if (e.key === '3') useBooster('slow');
+  });
+
+  // ---------- Boot ----------
+  refreshWallets();
+  show('menu');
+  requestAnimationFrame(tick);
+
+  // service worker for offline
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+})();
+</script>

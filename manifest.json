@@ -1,0 +1,14 @@
+{
+  "name": "Void Runner",
+  "short_name": "Void Runner",
+  "description": "Space-escape climber. No ads, no timers.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05010f",
+  "theme_color": "#05010f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
